@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<style>
+  :root { --ink:#1b2a28; --muted:#5d6d6a; --line:#d9e0de; --bg:#f5f7f6; --accent:#0f766e; --accent-d:#0b5a54; --warn:#b42318; }
+  body { font-family:'Sarabun',sans-serif; background:var(--bg); color:var(--ink); margin:0; }
+  .wrap { max-width:1280px; margin:0 auto; padding:16px; }
+
+  /* แถบบน + เมนูข้าง (ซ่อนไว้ เปิดด้วยปุ่มเมนู) */
+  .topbar { position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:12px; background:#fff; border-bottom:1px solid var(--line); padding:8px 14px; }
+  .burger { border:1px solid var(--line); background:#fff; border-radius:8px; width:42px; height:42px; font-size:1.1rem; }
+  .burger:hover { background:#e8eeec; }
+  .topbar .ttl { font-weight:600; font-size:1.1rem; }
+  .scrim { position:fixed; inset:0; background:rgba(15,30,28,.45); opacity:0; pointer-events:none; transition:opacity .2s; z-index:30; }
+  .drawer { position:fixed; top:0; left:0; bottom:0; width:290px; max-width:86vw; background:#fff; border-right:1px solid var(--line); z-index:40; transform:translateX(-102%); transition:transform .22s ease; overflow-y:auto; padding:14px 10px 24px; }
+  body.menu-open .drawer { transform:none; }
+  body.menu-open .scrim { opacity:1; pointer-events:auto; }
+  .dhead { padding:6px 10px 14px; line-height:1.25; }
+  .dhead small { display:block; color:var(--muted); }
+  .dsec { color:var(--muted); font-size:.85rem; padding:14px 10px 4px; }
+  .drawer a { display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:8px; color:var(--ink); text-decoration:none; cursor:pointer; }
+  .drawer a i { width:18px; text-align:center; color:var(--muted); }
+  .drawer a:hover { background:#e8eeec; }
+  .drawer a.active { background:var(--accent); color:#fff; }
+  .drawer a.active i { color:#fff; }
+  @media (prefers-reduced-motion:reduce) { .drawer, .scrim { transition:none; } }
+
+  /* แถบไฟล์ที่ทำงานอยู่ — ข้อมูลที่ต้องเห็นตลอดเวลา */
+  .filebar { background:#fff; border:1px solid var(--line); border-left:5px solid var(--accent); border-radius:8px; padding:12px 14px; margin-bottom:14px; }
+  .filebar .name { font-weight:600; font-size:1.05rem; }
+  .filebar.empty { border-left-color:var(--warn); }
+
+  .panel { background:#fff; border:1px solid var(--line); border-radius:8px; padding:22px; min-height:320px; }
+  .panel h2 { font-size:1.25rem; font-weight:600; margin:0 0 4px; }
+  .panel .sub { color:var(--muted); margin-bottom:18px; }
+  .btn-accent { background:var(--accent); color:#fff; border:0; padding:10px 18px; border-radius:8px; font-weight:600; }
+  .btn-accent:hover { background:var(--accent-d); color:#fff; }
+  .btn-danger-o { background:#fff; color:var(--warn); border:1.5px solid var(--warn); padding:10px 18px; border-radius:8px; font-weight:600; }
+  .btn-danger-o:hover { background:var(--warn); color:#fff; }
+  .form-select, .form-control { border-radius:8px; }
+  :focus-visible { outline:3px solid #7cc4bd; outline-offset:2px; }
+
+  /* ตารางเวรขอขึ้น */
+  .tools { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+  .sym { border:1px solid var(--line); background:#fff; border-radius:8px; padding:5px 10px; cursor:pointer; font-size:.9rem; }
+  .sym b { font-size:1.05rem; margin-right:4px; }
+  .sym.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .gridbox { overflow-x:auto; border:1px solid var(--line); border-radius:8px; user-select:none; }
+  table.sg { border-collapse:collapse; font-size:.85rem; }
+  table.sg th, table.sg td { border:1px solid var(--line); text-align:center; min-width:27px; height:30px; padding:0 2px; }
+  table.sg th small { display:block; font-weight:400; color:var(--muted); font-size:.7rem; line-height:1; }
+  table.sg .lab { min-width:150px; text-align:left; padding:0 8px; position:sticky; left:0; background:#fff; z-index:1; }
+  table.sg .wk { background:#fdf0ef; }
+  table.sg .none { background:#eee; }
+  table.sg td.ed { cursor:pointer; font-weight:600; }
+  table.sg td.ed:hover { outline:2px solid var(--accent); outline-offset:-2px; }
+  table.sg td.sx { color:var(--warn); }
+  table.sg td.sl { background:#fff1cc; }
+  table.sg td.fx { box-shadow:inset 0 0 0 1px #9aa; }
+  table.sg td.ro { color:var(--muted); background:#fafbfa; }
+  .dirty { color:var(--warn); font-size:.9rem; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <button class="burger" id="burger" aria-label="เปิดเมนู" aria-expanded="false" aria-controls="drawer"><i class="fas fa-bars"></i></button>
+  <div class="ttl" id="pageTitle">ตารางเวรขอขึ้นพยาบาล</div>
+</header>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="เมนูหลัก">
+  <div class="dhead"><b>ระบบจัดการเวร</b><small>งานไตเทียม</small></div>
+  <div class="dsec">แท็บในไฟล์</div>
+  <nav id="menuTabs"></nav>
+  <div class="dsec">เครื่องมือ</div>
+  <nav id="menuTools">
+    <a data-p="copy"><i class="fas fa-copy"></i>สร้างไฟล์เดือนใหม่</a>
+    <a data-p="web"><i class="fas fa-up-right-from-square"></i>เว็บแอปพยาบาล</a>
+  </nav>
+</aside>
+
+<div class="wrap">
+
+  <div id="filebar" class="filebar empty">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <div class="me-auto">
+        <div class="text-muted small">ไฟล์ที่กำลังทำงาน</div>
+        <div class="name" id="fileName">ยังไม่ได้เลือกไฟล์</div>
+      </div>
+      <select id="fileSelect" class="form-select form-select-sm" style="max-width:260px" onchange="chooseFile(this.value)">
+        <option value="">กำลังโหลดรายการไฟล์...</option>
+      </select>
+      <button class="btn btn-sm btn-outline-secondary" onclick="pasteFile()"><i class="fas fa-link me-1"></i>วางลิงก์ไฟล์</button>
+    </div>
+  </div>
+
+  <main>
+    <!-- ตารางเวรขอขึ้นพยาบาล -->
+    <section class="panel" id="p-sched">
+      <h2>ตารางเวรขอขึ้นพยาบาล</h2>
+      <div class="sub">1) เลือกสัญลักษณ์แล้วคลิกหรือลากบนช่องของแต่ละคน &nbsp;2) จัดเวรออนคอล &nbsp;3) พิมพ์ PDF A4 แนวนอน</div>
+      <div class="tools" id="palette"></div>
+      <div class="gridbox"><div id="grid" class="p-3 text-muted">เลือกไฟล์เดือนที่แถบด้านบนก่อน</div></div>
+      <div class="d-flex flex-wrap justify-content-between mt-2 mb-3">
+        <div id="ocSum" class="fw-semibold"></div><div id="dirty" class="dirty"></div>
+      </div>
+      <div class="d-flex flex-wrap align-items-end gap-2">
+        <button class="btn-accent" onclick="doSave()"><i class="fas fa-floppy-disk me-2"></i>บันทึกลงชีต</button>
+        <div>
+          <label class="form-label small mb-1">คนสุดท้ายของเดือนที่แล้ว</label>
+          <select id="lastPerson" class="form-select form-select-sm"><option value="0">คุณอ้อมอารีย์</option><option value="1">คุณสุกัญญา</option></select>
+        </div>
+        <button class="btn-accent" onclick="doSchedule()"><i class="fas fa-wand-magic-sparkles me-2"></i>จัดเวรออนคอล</button>
+        <button class="btn-danger-o" onclick="doClear()"><i class="fas fa-trash-can me-2"></i>ล้างเวรออนคอล</button>
+        <button class="btn-accent ms-md-auto" onclick="doPdf()"><i class="fas fa-file-pdf me-2"></i>พิมพ์ PDF (A4 แนวนอน)</button>
+      </div>
+    </section>
+
+    <!-- แท็บอื่นๆ ในไฟล์ -->
+    <section class="panel d-none" id="p-tab">
+      <h2 id="tabTitle"></h2>
+      <div class="sub">เครื่องมือของแท็บนี้</div>
+      <div id="x-send" class="d-none mb-4 pb-4 border-bottom">
+        <h6 class="fw-semibold">ส่งข้อมูลเวรออนคอล</h6>
+        <p class="text-muted small">อ่านปฏิทินในแท็บนี้ (B4:H9) แล้วเพิ่มต่อท้ายในไฟล์ปลายทาง กดซ้ำจะได้ข้อมูลซ้ำ ส่งเดือนละครั้งหลังจัดเวรเสร็จ</p>
+        <button class="btn-accent" onclick="doSend()"><i class="fas fa-paper-plane me-2"></i>ส่งข้อมูล</button>
+      </div>
+      <div id="x-holiday" class="d-none mb-4 pb-4 border-bottom">
+        <h6 class="fw-semibold">ดึงวันหยุดราชการไทย</h6>
+        <p class="text-muted small">ตัดวันตรุษจีน แรงงาน วาเลนไทน์ และคริสต์มาสออก แล้วเพิ่มต่อท้ายในแท็บนี้</p>
+        <div class="d-flex flex-wrap gap-2 align-items-end">
+          <div><label class="form-label small mb-1">ปี พ.ศ.</label><input id="hYear" type="number" class="form-control form-control-sm" style="width:120px"></div>
+          <button class="btn-accent" onclick="doHoliday()"><i class="fas fa-download me-2"></i>ดึงวันหยุด</button>
+        </div>
+      </div>
+      <h6 class="fw-semibold">พิมพ์ PDF หรือเปิดในชีต</h6>
+      <div class="d-flex flex-wrap gap-2 align-items-end">
+        <select id="tOrient" class="form-select form-select-sm" style="width:auto"><option value="1">A4 แนวนอน</option><option value="0">A4 แนวตั้ง</option></select>
+        <input id="tRange" class="form-control form-control-sm" style="max-width:200px" placeholder="ช่วง เช่น A1:K40 (ไม่ใส่ = ทั้งแผ่น)">
+        <button class="btn-accent" onclick="doTabPdf()"><i class="fas fa-file-pdf me-2"></i>สร้าง PDF</button>
+        <button class="btn btn-outline-secondary" onclick="openTab()"><i class="fas fa-up-right-from-square me-2"></i>เปิดแท็บในชีต</button>
+      </div>
+    </section>
+
+    <section class="panel d-none" id="p-copy">
+      <h2>สร้างไฟล์เดือนใหม่</h2>
+      <div class="sub">คัดลอกไฟล์ที่กำลังทำงานอยู่ ตั้งค่า O2/S2 ในแท็บเวรหลัก แล้วสลับไปทำงานกับไฟล์ใหม่</div>
+      <div class="row g-3" style="max-width:520px">
+        <div class="col-7"><label class="form-label fw-semibold">เดือน</label><select id="cMonth" class="form-select"></select></div>
+        <div class="col-5"><label class="form-label fw-semibold">ปี พ.ศ.</label><input id="cYear" type="number" class="form-control"></div>
+      </div>
+      <button class="btn-accent mt-3" onclick="doCopy()"><i class="fas fa-folder-plus me-2"></i>สร้างไฟล์สำเนา</button>
+    </section>
+
+    <section class="panel d-none" id="p-web">
+      <h2>เว็บแอปพยาบาล</h2>
+      <div class="sub">เปิดตารางเวรในแท็บใหม่</div>
+      <button class="btn-accent" onclick="window.open('https://aomaree12.github.io/nurse.calendar/','_blank')"><i class="fas fa-up-right-from-square me-2"></i>เปิดเว็บแอป</button>
+    </section>
+  </main>
+</div>
+
+<script>
+  const MONTHS = ["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"];
+  const $ = id => document.getElementById(id);
+  const be = new Date().getFullYear() + 543;
+  let hasFile = false;
+
+  $('cMonth').innerHTML = MONTHS.map((m, i) => `<option ${i === new Date().getMonth() ? 'selected' : ''}>${m}</option>`).join('');
+  $('cYear').value = be; $('hYear').value = be;
+
+  // ---------- ตัวช่วยเรียกเซิร์ฟเวอร์ ----------
+  function call(fn, args, onOk, loadingText) {
+    Swal.fire({ title: loadingText || 'กำลังดำเนินการ...', allowOutsideClick: false, showConfirmButton: false, didOpen: () => Swal.showLoading() });
+    google.script.run.withSuccessHandler(onOk)
+      .withFailureHandler(e => Swal.fire('ผิดพลาด', e.message, 'error'))[fn](...args);
+  }
+  function needFile() {
+    if (!hasFile) { Swal.fire('ยังไม่ได้เลือกไฟล์', 'เลือกไฟล์เดือนที่ทำงานจากแถบด้านบนก่อน', 'warning'); return false; }
+    return true;
+  }
+  function confirmThen(title, text, go) {
+    Swal.fire({ title, text, icon: 'question', showCancelButton: true, confirmButtonText: 'ยืนยัน', cancelButtonText: 'ยกเลิก' })
+      .then(r => { if (r.isConfirmed) go(); });
+  }
+
+  // ---------- เมนูข้าง (สร้างจากแท็บในไฟล์) ----------
+  const SCHED = 'ตารางเวรขอขึ้นพยาบาล';
+  const DEF_TABS = ['เวรหลัก','OT','พตส','เซนต์ชื่อ','ลงเวลา','รับเงิน','3 ช่อง','ปะหน้า','วันหยุด','วันหยุดประจำปี','ตารางเวรขอขึ้นพยาบาล','ตารางเวรออนคอล','บันทึกข้อความ','ตารางเวรขอขึ้นผู้ช่วยเหลือ'];
+  const ICONS = {'เวรหลัก':'calendar-days','OT':'clock','พตส':'file-lines','เซนต์ชื่อ':'signature','ลงเวลา':'clock','รับเงิน':'money-bill','ปะหน้า':'file','วันหยุด':'flag','วันหยุดประจำปี':'flag','ตารางเวรขอขึ้นพยาบาล':'table-cells','ตารางเวรออนคอล':'phone','บันทึกข้อความ':'envelope-open-text','ตารางเวรขอขึ้นผู้ช่วยเหลือ':'table-cells'};
+  let TABS = DEF_TABS.map(n => ({ name: n, gid: null })), SS_URL = '', page = { kind: 'tab', name: SCHED };
+  const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  function setMenu(open) { document.body.classList.toggle('menu-open', open); $('burger').setAttribute('aria-expanded', open); }
+  $('burger').onclick = () => setMenu(!document.body.classList.contains('menu-open'));
+  $('scrim').onclick = () => setMenu(false);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); });
+
+  function buildMenu() {
+    $('menuTabs').innerHTML = TABS.map((t, i) =>
+      `<a data-i="${i}" class="${page.kind === 'tab' && page.name === t.name ? 'active' : ''}"><i class="fas fa-${ICONS[t.name] || 'file-lines'}"></i>${esc(t.name)}</a>`).join('');
+    document.querySelectorAll('#menuTools a').forEach(a => a.classList.toggle('active', page.kind === a.dataset.p));
+  }
+  function go(kind, name) {
+    page = { kind: kind, name: name || '' };
+    const isSched = kind === 'tab' && name === SCHED, isTab = kind === 'tab' && !isSched;
+    $('p-sched').classList.toggle('d-none', !isSched);
+    $('p-tab').classList.toggle('d-none', !isTab);
+    $('p-copy').classList.toggle('d-none', kind !== 'copy');
+    $('p-web').classList.toggle('d-none', kind !== 'web');
+    const title = kind === 'copy' ? 'สร้างไฟล์เดือนใหม่' : kind === 'web' ? 'เว็บแอปพยาบาล' : name;
+    $('pageTitle').textContent = title; $('tabTitle').textContent = title;
+    if (isTab) {
+      $('x-send').classList.toggle('d-none', name !== 'ตารางเวรออนคอล');
+      $('x-holiday').classList.toggle('d-none', name !== 'วันหยุด');
+      $('tOrient').value = /บันทึกข้อความ|ปะหน้า/.test(name) ? '0' : '1';
+    }
+    buildMenu(); setMenu(false);
+  }
+  $('drawer').onclick = e => {
+    const a = e.target.closest('a'); if (!a) return;
+    if (a.dataset.i !== undefined) go('tab', TABS[+a.dataset.i].name); else go(a.dataset.p);
+  };
+  function loadTabs() {
+    google.script.run.withSuccessHandler(r => { TABS = r.tabs; SS_URL = r.url; buildMenu(); }).getTabs();
+  }
+  function openTab() {
+    if (!SS_URL) return Swal.fire('ยังไม่ได้เลือกไฟล์', 'เลือกไฟล์เดือนที่แถบด้านบนก่อน', 'warning');
+    const t = TABS.find(x => x.name === page.name);
+    window.open(SS_URL + (t && t.gid !== null ? '#gid=' + t.gid : ''), '_blank');
+  }
+  function doTabPdf() {
+    if (!needFile()) return;
+    call('exportTabPdf', [page.name, $('tOrient').value === '1', $('tRange').value.trim()], offerPdf, 'กำลังสร้าง PDF...');
+  }
+
+  // ---------- ไฟล์ที่ทำงาน ----------
+  function showFile(files, current) {
+    $('fileSelect').innerHTML = '<option value="">— เลือกไฟล์เดือน —</option>' +
+      files.map(f => `<option value="${f.id}" ${f.id === current ? 'selected' : ''}>${esc(f.name)}</option>`).join('');
+    const cur = files.find(f => f.id === current);
+    hasFile = !!current;
+    $('fileName').textContent = cur ? cur.name : (current ? 'ไฟล์ที่วางลิงก์ไว้' : 'ยังไม่ได้เลือกไฟล์');
+    $('filebar').classList.toggle('empty', !current);
+    if (current) { loadGrid(); loadTabs(); }
+  }
+  function loadFiles() {
+    google.script.run.withSuccessHandler(r => showFile(r.files, r.current))
+      .withFailureHandler(e => Swal.fire('โหลดรายการไฟล์ไม่ได้', e.message, 'error')).listMonthFiles();
+  }
+  function chooseFile(id) {
+    if (!id) return;
+    call('setWorkingFile', [id], () => { Swal.close(); loadFiles(); }, 'กำลังเปิดไฟล์...');
+  }
+  function pasteFile() {
+    Swal.fire({ title: 'วางลิงก์ไฟล์', input: 'url', inputPlaceholder: 'https://docs.google.com/spreadsheets/d/...', showCancelButton: true, confirmButtonText: 'ใช้ไฟล์นี้', cancelButtonText: 'ยกเลิก' })
+      .then(r => { if (r.isConfirmed && r.value) call('setWorkingFile', [r.value], () => { Swal.close(); loadFiles(); }, 'กำลังเปิดไฟล์...'); });
+  }
+
+  // ---------- ตารางเวรขอขึ้น ----------
+  const SYMS = [["ช","เช้า"],["บ","บ่าย"],["ด","ดึก"],["ชบ","เช้า-บ่าย"],["บด","ดึกต่อบ่าย"],["X","หยุด"],["V","พักร้อน"],["S","ลาป่วย"],["P","ลากิจ"],["L","ลาคลอด"],["T","อบรม/ราชการ"],["","ลบ"]];
+  const ABBR = {"จันทร์":"จ","อังคาร":"อ","พุธ":"พ","พฤหัส":"พฤ","ศุกร์":"ศ","เสาร์":"ส","อาทิตย์":"อา"};
+  let G = null, cur = null, brush = "ช", painting = false;
+
+  $('palette').innerHTML = SYMS.map(s => `<button class="sym ${s[0] === brush ? 'on' : ''}" data-s="${s[0]}"><b>${s[0] || '⌫'}</b>${s[1]}</button>`).join('');
+  $('palette').onclick = e => { const b = e.target.closest('.sym'); if (!b) return; brush = b.dataset.s;
+    document.querySelectorAll('.sym').forEach(x => x.classList.toggle('on', x === b)); };
+  document.addEventListener('mouseup', () => painting = false);
+
+  const symCls = v => v === 'X' ? 'sx' : ['V','VAC','S','P','PB','L','T'].includes(String(v).toUpperCase()) ? 'sl' : '';
+  const isWk = i => G.hol[i] === 'H' || ['เสาร์','อาทิตย์'].includes(G.days[i]);
+
+  function loadGrid() {
+    $('grid').innerHTML = 'กำลังโหลดตาราง...';
+    google.script.run.withSuccessHandler(g => { G = g; cur = g.st.map(a => a.slice()); renderGrid(); })
+      .withFailureHandler(e => $('grid').innerHTML = '<span style="color:var(--warn)">' + esc(e.message) + '</span>').getSchedGrid();
+  }
+  function renderGrid() {
+    const cols = G.dates.map((d, i) => d === '' ? 'none' : isWk(i) ? 'wk' : '');
+    let h = '<table class="sg"><thead><tr><th class="lab">วันที่</th>' +
+      G.dates.map((d, i) => `<th class="${cols[i]}">${d}<small>${ABBR[G.days[i]] || G.days[i]}</small></th>`).join('') + '</tr></thead><tbody>';
+    h += '<tr><td class="lab">วันหยุดนักขัตฤกษ์</td>' + G.hol.map((v, i) => `<td class="ro ${cols[i]}">${v}</td>`).join('') + '</tr>';
+    [0, 1].forEach(k => {
+      h += `<tr><td class="lab"><b>${esc(G.names[k])}</b></td>` + cur[k].map((v, i) => G.dates[i] === '' ? '<td class="none"></td>' :
+        `<td class="ed ${symCls(v)} ${G.stF[k][i] ? 'fx' : ''}" data-k="${k}" data-i="${i}" title="${G.stF[k][i] ? 'เซลล์นี้มีสูตร' : ''}">${esc(v)}</td>`).join('') + '</tr>';
+      h += '<tr><td class="lab text-muted ps-4">ออนคอล</td>' + G.oc[k].map((v, i) => `<td class="ro ${cols[i]}">${esc(v)}</td>`).join('') + '</tr>';
+    });
+    $('grid').innerHTML = h + '</tbody></table>';
+    const g = $('grid');
+    g.onmousedown = e => { const td = e.target.closest('td.ed'); if (td) { painting = true; paint(td); e.preventDefault(); } };
+    g.onmouseover = e => { const td = e.target.closest('td.ed'); if (painting && td) paint(td); };
+    const sum = G.oc.map(r => r.reduce((a, v) => a + (v === 'ชบ' ? 2 : v === 'บ' ? 1 : 0), 0));
+    $('ocSum').textContent = 'เวรออนคอล (หน่วย)  ' + String(G.names[0]).split(' ')[0] + ': ' + sum[0] + '  |  ' + String(G.names[1]).split(' ')[0] + ': ' + sum[1];
+    markDirty();
+  }
+  function paint(td) {
+    const k = +td.dataset.k, i = +td.dataset.i;
+    cur[k][i] = brush; td.textContent = brush; td.className = 'ed ' + symCls(brush) + (G.stF[k][i] ? ' fx' : '');
+    markDirty();
+  }
+  function changes() {
+    const out = [];
+    [0, 1].forEach(k => cur[k].forEach((v, i) => { if (v !== G.st[k][i]) out.push({ r: k ? 14 : 11, c: i, v: v, f: G.stF[k][i] }); }));
+    return out;
+  }
+  function markDirty() { const n = changes().length; $('dirty').textContent = n ? 'มี ' + n + ' ช่องที่ยังไม่บันทึก' : ''; }
+  function saveChanges(next) {
+    const ch = changes();
+    if (!ch.length) return next(0);
+    const goSave = () => call('saveSchedCells', [ch], () => { G.st = cur.map(a => a.slice()); markDirty(); next(ch.length); }, 'กำลังบันทึก...');
+    const fx = ch.filter(c => c.f).length;
+    if (!fx) return goSave();
+    Swal.fire({ title: 'เขียนทับสูตร?', text: fx + ' ช่องที่แก้มีสูตรอยู่ จะถูกแทนที่ด้วยค่าที่เลือก', icon: 'warning', showCancelButton: true, confirmButtonText: 'เขียนทับ', cancelButtonText: 'ยกเลิก' })
+      .then(r => { if (r.isConfirmed) goSave(); });
+  }
+
+  // ---------- การทำงาน ----------
+  function doSave() {
+    if (!needFile()) return;
+    saveChanges(n => Swal.fire(n ? 'บันทึกแล้ว' : 'ไม่มีอะไรต้องบันทึก', n ? n + ' ช่อง' : '', n ? 'success' : 'info'));
+  }
+  function doSchedule() {
+    if (!needFile()) return;
+    confirmThen('จัดเวรออนคอล?', 'ระบบจะบันทึกการแก้ไขในตารางก่อน แล้วเขียนทับแถวเวรออนคอลในไฟล์ ' + $('fileName').textContent,
+      () => saveChanges(() => call('runOnCallScheduler', [$('lastPerson').value], msg => { loadGrid(); Swal.fire({ title: 'สำเร็จ', html: msg, icon: 'success' }); })));
+  }
+  function doClear() {
+    if (!needFile()) return;
+    confirmThen('ล้างข้อมูลเวรเดิม?', 'ล้างแถวเวรออนคอลของทั้งสองคนในไฟล์ ' + $('fileName').textContent,
+      () => call('clearOnCallSchedule', [], msg => { loadGrid(); Swal.fire('สำเร็จ', msg, 'success'); }));
+  }
+  function offerPdf(r) {
+    Swal.fire({ title: 'PDF พร้อมแล้ว', text: r.name, icon: 'success', confirmButtonText: 'ดาวน์โหลด', showCancelButton: true, cancelButtonText: 'ปิด' })
+      .then(x => {
+        if (!x.isConfirmed) return;
+        const bin = atob(r.b64), u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' })); a.download = r.name;
+        document.body.appendChild(a); a.click(); a.remove();
+      });
+  }
+  function doPdf() {
+    if (!needFile()) return;
+    saveChanges(() => call('exportSchedPdf', [], offerPdf, 'กำลังสร้าง PDF...'));
+  }
+  function doSend() {
+    if (!needFile()) return;
+    confirmThen('ส่งข้อมูลเวรออนคอล?', 'ข้อมูลจะถูกเพิ่มต่อท้ายในไฟล์ปลายทาง',
+      () => call('sendOnCallData', [], n => Swal.fire('สำเร็จ', n > 0 ? 'ส่งข้อมูล ' + n + ' รายการแล้ว' : 'ไม่พบข้อมูลในปฏิทินให้ส่ง', n > 0 ? 'success' : 'info')));
+  }
+  function doHoliday() {
+    if (!needFile()) return;
+    const y = Number($('hYear').value);
+    if (!y || y < 2500 || y > 2600) return Swal.fire('ปีไม่ถูกต้อง', 'ใส่ปี พ.ศ. เช่น ' + be, 'warning');
+    call('fetchThaiHolidays', [y], n => Swal.fire(n > 0 ? 'สำเร็จ' : 'ไม่พบข้อมูล', n > 0 ? 'เพิ่มวันหยุด ' + n + ' รายการแล้ว' : 'ปฏิทินไม่มีวันหยุดของปีนี้', n > 0 ? 'success' : 'info'));
+  }
+  function doCopy() {
+    if (!needFile()) return;
+    const m = $('cMonth').value, y = $('cYear').value;
+    if (!y) return Swal.fire('กรอกปี พ.ศ.', '', 'warning');
+    confirmThen('สร้างไฟล์ OT' + m + ' ' + y + '?', 'คัดลอกจาก ' + $('fileName').textContent + ' แล้วสลับไปทำงานกับไฟล์ใหม่',
+      () => call('copyMonthFile', [m, y], r => {
+        loadFiles();
+        Swal.fire({ title: 'สำเร็จ', html: esc(r.name) + (r.warn ? '<br><small>' + esc(r.warn) + '</small>' : ''), icon: 'success',
+                    confirmButtonText: 'เปิดไฟล์ใหม่', showCancelButton: true, cancelButtonText: 'ปิด' })
+          .then(x => { if (x.isConfirmed) window.open(r.url, '_blank'); });
+      }, 'กำลังคัดลอกไฟล์...'));
+  }
+
+  // ---------- เริ่มต้น ----------
+  buildMenu();
+  loadFiles();
+</script>
+</body>
+</html>
